@@ -271,3 +271,62 @@ input[type="file"]::file-selector-button {
 .hidden-file-input {
   display: none;
 }
+
+.selected-remix-file {
+  color: #c4b5fd;
+  font-size: 0.85rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.remix-toggle {
+  width: 100%;
+  margin-top: 14px;
+}
+
+.remix-list {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #334155;
+}
+
+.remix-list > h4 {
+  margin: 0 0 12px;
+  color: #f8fafc;
+}
+
+.remix-card {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid #475569;
+  border-radius: 10px;
+  background: #0f172a;
+}
+
+.remix-card h4 {
+  margin: 8px 0;
+  color: #f8fafc;
+}
+
+.remix-card p {
+  margin: 7px 0;
+}
+
+.remix-label {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: #dbeafe;
+  background: #1d4ed8;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.attribution {
+  padding: 9px;
+  border-left: 3px solid #a78bfa;
+  color: #ddd6fe !important;
+  background: rgba(76, 29, 149, 0.25);
+  font-size: 0.88rem;
+}
