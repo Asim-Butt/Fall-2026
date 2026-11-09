@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { DragEvent, FormEvent } from "react";
 import "./App.css";
 
 type Track = {
@@ -11,17 +11,35 @@ type Track = {
   created_at: string;
 };
 
+type ApiMessage = {
+  message?: string;
+};
+
+const API_URL = "http://localhost:3000";
+const MAXIMUM_FILE_SIZE = 25 * 1024 * 1024;
+
+const allowedFileTypes = [
+  "audio/mpeg",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/wave",
+];
+
 function App() {
   const [tracks, setTracks] = useState<Track[]>([]);
   const [title, setTitle] = useState("");
   const [artistName, setArtistName] = useState("");
   const [genre, setGenre] = useState("");
-  const [audioUrl, setAudioUrl] = useState("");
+  const [audioFile, setAudioFile] = useState<File | null>(null);
   const [message, setMessage] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   async function loadTracks() {
     try {
-      const response = await fetch("http://localhost:3000/api/tracks");
+      const response = await fetch(`${API_URL}/api/tracks`);
 
       if (!response.ok) {
         throw new Error("Unable to load tracks");
@@ -38,7 +56,7 @@ function App() {
   useEffect(() => {
     let cancelled = false;
 
-    fetch("http://localhost:3000/api/tracks")
+    fetch(`${API_URL}/api/tracks`)
       .then((response) => {
         if (!response.ok) {
           throw new Error("Unable to load tracks");
@@ -66,41 +84,105 @@ function App() {
     };
   }, []);
 
+  function selectAudioFile(file: File | null) {
+    setMessage("");
+
+    if (!file) {
+      setAudioFile(null);
+      return;
+    }
+
+    const fileName = file.name.toLowerCase();
+    const validExtension =
+      fileName.endsWith(".mp3") || fileName.endsWith(".wav");
+
+    const validType =
+      allowedFileTypes.includes(file.type) || validExtension;
+
+    if (!validType) {
+      setAudioFile(null);
+      setMessage("Only MP3 and WAV files are allowed.");
+      return;
+    }
+
+    if (file.size > MAXIMUM_FILE_SIZE) {
+      setAudioFile(null);
+      setMessage("The audio file must be 25 MB or smaller.");
+      return;
+    }
+
+    setAudioFile(file);
+    setMessage(`Selected: ${file.name}`);
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragging(true);
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragging(false);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragging(false);
+
+    const droppedFile = event.dataTransfer.files?.[0] ?? null;
+    selectAudioFile(droppedFile);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
 
+    if (!audioFile) {
+      setMessage("Please select or drop an MP3 or WAV audio file.");
+      return;
+    }
+
+    const formData = new FormData();
+
+    formData.append("title", title);
+    formData.append("artistName", artistName);
+    formData.append("genre", genre);
+    formData.append("audioFile", audioFile);
+
     try {
-      const response = await fetch("http://localhost:3000/api/tracks", {
+      setIsUploading(true);
+
+      const response = await fetch(`${API_URL}/api/tracks/upload`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          title,
-          artistName,
-          genre,
-          audioUrl,
-        }),
+        body: formData,
       });
 
-      const data = await response.json();
+      const data = (await response.json()) as ApiMessage;
 
       if (!response.ok) {
-        setMessage(data.message || "Unable to create track.");
+        setMessage(data.message || "Unable to upload track.");
         return;
       }
 
-      setMessage("Track added successfully.");
+      setMessage("Track uploaded successfully.");
       setTitle("");
       setArtistName("");
       setGenre("");
-      setAudioUrl("");
+      setAudioFile(null);
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
 
       await loadTracks();
     } catch (error) {
       console.error(error);
       setMessage("Unable to connect to the backend server.");
+    } finally {
+      setIsUploading(false);
     }
   }
 
@@ -109,15 +191,20 @@ function App() {
       <header className="hero">
         <p className="eyebrow">LEEP MUSIC COLLABORATION</p>
         <h1>Upload. Discover. Collaborate.</h1>
+
         <p>
           Share original tracks and discover music created by other artists.
         </p>
       </header>
 
       <section className="panel">
-        <h2>Add a track</h2>
+        <h2>Upload a track</h2>
 
-        <form className="track-form" onSubmit={handleSubmit}>
+        <form
+          className="track-form"
+          onSubmit={handleSubmit}
+          encType="multipart/form-data"
+        >
           <label>
             Track title
             <input
@@ -157,17 +244,59 @@ function App() {
             </select>
           </label>
 
-          <label>
-            Audio URL
-            <input
-              type="text"
-              value={audioUrl}
-              onChange={(event) => setAudioUrl(event.target.value)}
-              placeholder="/uploads/example.mp3"
-            />
-          </label>
+          <div className="audio-upload-field">
+            <span className="audio-upload-label">Audio file</span>
 
-          <button type="submit">Add track</button>
+            <div
+              className={`drop-zone ${isDragging ? "dragging" : ""}`}
+              onDragOver={handleDragOver}
+              onDragEnter={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              role="button"
+              tabIndex={0}
+            >
+              <strong>
+                {isDragging
+                  ? "Drop the audio file here"
+                  : "Drag and drop an MP3 or WAV here"}
+              </strong>
+
+              <span>or click to choose a file</span>
+
+              {audioFile && (
+                <span className="selected-file">
+                  Selected: {audioFile.name}
+                </span>
+              )}
+            </div>
+
+            <input
+              ref={fileInputRef}
+              className="hidden-file-input"
+              type="file"
+              accept=".mp3,.wav,audio/mpeg,audio/wav"
+              onChange={(event) => {
+                const selectedFile = event.target.files?.[0] ?? null;
+                selectAudioFile(selectedFile);
+              }}
+            />
+
+            <span className="file-help">
+              MP3 or WAV only. Maximum file size: 25 MB.
+            </span>
+          </div>
+
+          <button type="submit" disabled={isUploading}>
+            {isUploading ? "Uploading..." : "Upload track"}
+          </button>
         </form>
 
         {message && <p className="message">{message}</p>}
@@ -190,20 +319,31 @@ function App() {
         </div>
 
         {tracks.length === 0 ? (
-          <p>No tracks have been added yet.</p>
+          <p>No tracks have been uploaded yet.</p>
         ) : (
           <div className="track-grid">
-            {tracks.map((track) => (
-              <article className="track-card" key={track.id}>
-                <span className="genre">{track.genre}</span>
-                <h3>{track.title}</h3>
-                <p>By {track.artist_name}</p>
+            {tracks.map((track) => {
+              const audioSource = track.audio_url
+                ? `${API_URL}${track.audio_url}`
+                : null;
 
-                {track.audio_url && (
-                  <p className="audio-path">{track.audio_url}</p>
-                )}
-              </article>
-            ))}
+              return (
+                <article className="track-card" key={track.id}>
+                  <span className="genre">{track.genre}</span>
+                  <h3>{track.title}</h3>
+                  <p>By {track.artist_name}</p>
+
+                  {audioSource ? (
+                    <audio className="audio-player" controls preload="metadata">
+                      <source src={audioSource} />
+                      Your browser does not support audio playback.
+                    </audio>
+                  ) : (
+                    <p>No audio file available.</p>
+                  )}
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
