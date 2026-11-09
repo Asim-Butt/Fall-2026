@@ -24,10 +24,33 @@ type Remix = {
   created_at: string;
   original_track_title?: string;
   original_artist_name?: string;
+  vote_count: number;
+};
+
+type ArtistProfile = {
+  id: number;
+  artist_name: string;
+  bio: string;
+  social_link: string | null;
+  featured_track_id: number | null;
+  featured_track_title: string | null;
+  featured_track_artist: string | null;
+  featured_track_audio_url: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+type TrackComment = {
+  id: number;
+  track_id: number;
+  author_name: string;
+  comment_text: string;
+  created_at: string;
 };
 
 type ApiMessage = {
   message?: string;
+  voteCount?: number;
 };
 
 const API_URL = "http://localhost:3000";
@@ -40,12 +63,33 @@ const allowedFileTypes = [
   "audio/wave",
 ];
 
+function getVoterKey() {
+  let voterKey = localStorage.getItem(
+    "leep-voter-key"
+  );
+
+  if (!voterKey) {
+    voterKey = crypto.randomUUID();
+
+    localStorage.setItem(
+      "leep-voter-key",
+      voterKey
+    );
+  }
+
+  return voterKey;
+}
+
 function App() {
+  /* SWF1 and SWF2 state */
+
   const [tracks, setTracks] = useState<Track[]>([]);
 
   const [title, setTitle] = useState("");
-  const [artistName, setArtistName] = useState("");
+  const [artistName, setArtistName] =
+    useState("");
   const [genre, setGenre] = useState("");
+
   const [audioFile, setAudioFile] =
     useState<File | null>(null);
 
@@ -55,16 +99,23 @@ function App() {
   const [isDragging, setIsDragging] =
     useState(false);
 
+  /* SWF3 remix state */
+
   const [selectedTrackId, setSelectedTrackId] =
     useState("");
+
   const [remixTitle, setRemixTitle] =
     useState("");
+
   const [remixerName, setRemixerName] =
     useState("");
+
   const [remixFile, setRemixFile] =
     useState<File | null>(null);
+
   const [remixMessage, setRemixMessage] =
     useState("");
+
   const [isUploadingRemix, setIsUploadingRemix] =
     useState(false);
 
@@ -75,11 +126,75 @@ function App() {
   const [expandedTrackId, setExpandedTrackId] =
     useState<number | null>(null);
 
+  /* SWF4 profile state */
+
+  const [profiles, setProfiles] =
+    useState<ArtistProfile[]>([]);
+
+  const [
+    profileArtistName,
+    setProfileArtistName,
+  ] = useState("");
+
+  const [profileBio, setProfileBio] =
+    useState("");
+
+  const [
+    profileSocialLink,
+    setProfileSocialLink,
+  ] = useState("");
+
+  const [
+    profileFeaturedTrackId,
+    setProfileFeaturedTrackId,
+  ] = useState("");
+
+  const [profileMessage, setProfileMessage] =
+    useState("");
+
+  const [isSavingProfile, setIsSavingProfile] =
+    useState(false);
+
+  /* SWF5 feedback and voting state */
+
+  const [comments, setComments] = useState<
+    Record<number, TrackComment[]>
+  >({});
+
+  const [feedbackTrackId, setFeedbackTrackId] =
+    useState<number | null>(null);
+
+  const [commentAuthor, setCommentAuthor] =
+    useState("");
+
+  const [commentText, setCommentText] =
+    useState("");
+
+  const [feedbackMessage, setFeedbackMessage] =
+    useState("");
+
+  const [votedRemixes, setVotedRemixes] =
+    useState<Set<number>>(new Set());
+
+  /* File input references */
+
   const fileInputRef =
     useRef<HTMLInputElement | null>(null);
 
   const remixFileInputRef =
     useRef<HTMLInputElement | null>(null);
+
+  async function readJson(response: Response) {
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Request failed"
+      );
+    }
+
+    return data;
+  }
 
   async function loadTracks() {
     try {
@@ -87,17 +202,32 @@ function App() {
         `${API_URL}/api/tracks`
       );
 
-      if (!response.ok) {
-        throw new Error("Unable to load tracks");
-      }
+      const data = await readJson(response);
 
-      const data: Track[] = await response.json();
-      setTracks(data);
+      setTracks(data as Track[]);
     } catch (error) {
       console.error(error);
 
       setMessage(
         "Unable to load tracks. Make sure the backend is running."
+      );
+    }
+  }
+
+  async function loadProfiles() {
+    try {
+      const response = await fetch(
+        `${API_URL}/api/profiles`
+      );
+
+      const data = await readJson(response);
+
+      setProfiles(data as ArtistProfile[]);
+    } catch (error) {
+      console.error(error);
+
+      setProfileMessage(
+        "Unable to load artist profiles."
       );
     }
   }
@@ -108,13 +238,7 @@ function App() {
         `${API_URL}/api/tracks/${trackId}/remixes`
       );
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || "Unable to load remixes"
-        );
-      }
+      const data = await readJson(response);
 
       setRemixes((previous) => ({
         ...previous,
@@ -129,22 +253,49 @@ function App() {
     }
   }
 
+  async function loadComments(trackId: number) {
+    try {
+      const response = await fetch(
+        `${API_URL}/api/tracks/${trackId}/comments`
+      );
+
+      const data = await readJson(response);
+
+      setComments((previous) => ({
+        ...previous,
+        [trackId]: data as TrackComment[],
+      }));
+    } catch (error) {
+      console.error(error);
+
+      setFeedbackMessage(
+        "Unable to load feedback."
+      );
+    }
+  }
+
   useEffect(() => {
     let cancelled = false;
 
-    fetch(`${API_URL}/api/tracks`)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(
-            "Unable to load tracks"
-          );
+    Promise.all([
+      fetch(`${API_URL}/api/tracks`).then(
+        async (response) => {
+          const data = await readJson(response);
+          return data as Track[];
         }
+      ),
 
-        return response.json() as Promise<Track[]>;
-      })
-      .then((data) => {
+      fetch(`${API_URL}/api/profiles`).then(
+        async (response) => {
+          const data = await readJson(response);
+          return data as ArtistProfile[];
+        }
+      ),
+    ])
+      .then(([trackData, profileData]) => {
         if (!cancelled) {
-          setTracks(data);
+          setTracks(trackData);
+          setProfiles(profileData);
         }
       })
       .catch((error: unknown) => {
@@ -152,7 +303,7 @@ function App() {
 
         if (!cancelled) {
           setMessage(
-            "Unable to load tracks. Make sure the backend is running."
+            "Unable to load application data. Make sure the backend is running."
           );
         }
       });
@@ -165,17 +316,16 @@ function App() {
   function isValidAudioFile(file: File) {
     const fileName = file.name.toLowerCase();
 
-    const validExtension =
-      fileName.endsWith(".mp3") ||
-      fileName.endsWith(".wav");
-
     return (
       allowedFileTypes.includes(file.type) ||
-      validExtension
+      fileName.endsWith(".mp3") ||
+      fileName.endsWith(".wav")
     );
   }
 
-  function selectAudioFile(file: File | null) {
+  function chooseOriginalFile(
+    file: File | null
+  ) {
     setMessage("");
 
     if (!file) {
@@ -185,17 +335,21 @@ function App() {
 
     if (!isValidAudioFile(file)) {
       setAudioFile(null);
+
       setMessage(
         "Only MP3 and WAV files are allowed."
       );
+
       return;
     }
 
     if (file.size > MAXIMUM_FILE_SIZE) {
       setAudioFile(null);
+
       setMessage(
         "The audio file must be 25 MB or smaller."
       );
+
       return;
     }
 
@@ -203,7 +357,9 @@ function App() {
     setMessage(`Selected: ${file.name}`);
   }
 
-  function selectRemixFile(file: File | null) {
+  function chooseRemixFile(
+    file: File | null
+  ) {
     setRemixMessage("");
 
     if (!file) {
@@ -213,22 +369,28 @@ function App() {
 
     if (!isValidAudioFile(file)) {
       setRemixFile(null);
+
       setRemixMessage(
         "Only MP3 and WAV remix files are allowed."
       );
+
       return;
     }
 
     if (file.size > MAXIMUM_FILE_SIZE) {
       setRemixFile(null);
+
       setRemixMessage(
         "The remix file must be 25 MB or smaller."
       );
+
       return;
     }
 
     setRemixFile(file);
-    setRemixMessage(`Selected: ${file.name}`);
+    setRemixMessage(
+      `Selected: ${file.name}`
+    );
   }
 
   function handleDragOver(
@@ -236,6 +398,7 @@ function App() {
   ) {
     event.preventDefault();
     event.stopPropagation();
+
     setIsDragging(true);
   }
 
@@ -244,6 +407,7 @@ function App() {
   ) {
     event.preventDefault();
     event.stopPropagation();
+
     setIsDragging(false);
   }
 
@@ -252,12 +416,13 @@ function App() {
   ) {
     event.preventDefault();
     event.stopPropagation();
+
     setIsDragging(false);
 
     const droppedFile =
       event.dataTransfer.files?.[0] ?? null;
 
-    selectAudioFile(droppedFile);
+    chooseOriginalFile(droppedFile);
   }
 
   function handleRemixFileChange(
@@ -266,10 +431,10 @@ function App() {
     const selectedFile =
       event.target.files?.[0] ?? null;
 
-    selectRemixFile(selectedFile);
+    chooseRemixFile(selectedFile);
   }
 
-  async function handleSubmit(
+  async function handleTrackSubmit(
     event: FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
@@ -279,15 +444,22 @@ function App() {
       setMessage(
         "Please select or drop an MP3 or WAV audio file."
       );
+
       return;
     }
 
     const formData = new FormData();
 
     formData.append("title", title);
-    formData.append("artistName", artistName);
+    formData.append(
+      "artistName",
+      artistName
+    );
     formData.append("genre", genre);
-    formData.append("audioFile", audioFile);
+    formData.append(
+      "audioFile",
+      audioFile
+    );
 
     try {
       setIsUploading(true);
@@ -300,16 +472,7 @@ function App() {
         }
       );
 
-      const data =
-        (await response.json()) as ApiMessage;
-
-      if (!response.ok) {
-        setMessage(
-          data.message ||
-            "Unable to upload track."
-        );
-        return;
-      }
+      await readJson(response);
 
       setMessage(
         "Track uploaded successfully."
@@ -329,7 +492,9 @@ function App() {
       console.error(error);
 
       setMessage(
-        "Unable to connect to the backend server."
+        error instanceof Error
+          ? error.message
+          : "Unable to upload track."
       );
     } finally {
       setIsUploading(false);
@@ -344,10 +509,14 @@ function App() {
 
     const trackId = Number(selectedTrackId);
 
-    if (!Number.isInteger(trackId) || trackId <= 0) {
+    if (
+      !Number.isInteger(trackId) ||
+      trackId <= 0
+    ) {
       setRemixMessage(
         "Please select an original track."
       );
+
       return;
     }
 
@@ -355,6 +524,7 @@ function App() {
       setRemixMessage(
         "Please enter a remix title."
       );
+
       return;
     }
 
@@ -362,6 +532,7 @@ function App() {
       setRemixMessage(
         "Please enter the remixer name."
       );
+
       return;
     }
 
@@ -369,6 +540,7 @@ function App() {
       setRemixMessage(
         "Please select an MP3 or WAV remix file."
       );
+
       return;
     }
 
@@ -400,16 +572,7 @@ function App() {
         }
       );
 
-      const data =
-        (await response.json()) as ApiMessage;
-
-      if (!response.ok) {
-        setRemixMessage(
-          data.message ||
-            "Unable to upload remix."
-        );
-        return;
-      }
+      await readJson(response);
 
       setRemixMessage(
         "Remix uploaded and linked successfully."
@@ -424,26 +587,253 @@ function App() {
       }
 
       await loadRemixes(trackId);
+
       setExpandedTrackId(trackId);
     } catch (error) {
       console.error(error);
 
       setRemixMessage(
-        "Unable to connect to the backend server."
+        error instanceof Error
+          ? error.message
+          : "Unable to upload remix."
       );
     } finally {
       setIsUploadingRemix(false);
     }
   }
 
-  async function toggleRemixes(trackId: number) {
+  async function handleProfileSubmit(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+    setProfileMessage("");
+
+    if (!profileArtistName.trim()) {
+      setProfileMessage(
+        "Artist name is required."
+      );
+
+      return;
+    }
+
+    if (!profileBio.trim()) {
+      setProfileMessage(
+        "Artist bio is required."
+      );
+
+      return;
+    }
+
+    if (
+      profileSocialLink &&
+      !profileSocialLink.startsWith(
+        "http://"
+      ) &&
+      !profileSocialLink.startsWith(
+        "https://"
+      )
+    ) {
+      setProfileMessage(
+        "Social link must begin with http:// or https://"
+      );
+
+      return;
+    }
+
+    try {
+      setIsSavingProfile(true);
+
+      const response = await fetch(
+        `${API_URL}/api/profiles`,
+        {
+          method: "POST",
+
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
+
+          body: JSON.stringify({
+            artistName:
+              profileArtistName.trim(),
+
+            bio: profileBio.trim(),
+
+            socialLink:
+              profileSocialLink.trim(),
+
+            featuredTrackId:
+              profileFeaturedTrackId ||
+              null,
+          }),
+        }
+      );
+
+      await readJson(response);
+
+      setProfileMessage(
+        "Artist EPK profile created successfully."
+      );
+
+      setProfileArtistName("");
+      setProfileBio("");
+      setProfileSocialLink("");
+      setProfileFeaturedTrackId("");
+
+      await loadProfiles();
+    } catch (error) {
+      console.error(error);
+
+      setProfileMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to create profile."
+      );
+    } finally {
+      setIsSavingProfile(false);
+    }
+  }
+
+  async function submitComment(
+    event: FormEvent<HTMLFormElement>,
+    trackId: number
+  ) {
+    event.preventDefault();
+    setFeedbackMessage("");
+
+    if (!commentAuthor.trim()) {
+      setFeedbackMessage(
+        "Enter your name before posting feedback."
+      );
+
+      return;
+    }
+
+    if (!commentText.trim()) {
+      setFeedbackMessage(
+        "Enter feedback before posting."
+      );
+
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/tracks/${trackId}/comments`,
+        {
+          method: "POST",
+
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
+
+          body: JSON.stringify({
+            authorName:
+              commentAuthor.trim(),
+
+            commentText:
+              commentText.trim(),
+          }),
+        }
+      );
+
+      await readJson(response);
+
+      setCommentText("");
+
+      setFeedbackMessage(
+        "Feedback submitted successfully."
+      );
+
+      await loadComments(trackId);
+    } catch (error) {
+      console.error(error);
+
+      setFeedbackMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to submit feedback."
+      );
+    }
+  }
+
+  async function toggleVote(
+    trackId: number,
+    remixId: number
+  ) {
+    const alreadyVoted =
+      votedRemixes.has(remixId);
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/remixes/${remixId}/votes`,
+        {
+          method: alreadyVoted
+            ? "DELETE"
+            : "POST",
+
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
+
+          body: JSON.stringify({
+            voterKey: getVoterKey(),
+          }),
+        }
+      );
+
+      await readJson(response);
+
+      setVotedRemixes((previous) => {
+        const next = new Set(previous);
+
+        if (alreadyVoted) {
+          next.delete(remixId);
+        } else {
+          next.add(remixId);
+        }
+
+        return next;
+      });
+
+      await loadRemixes(trackId);
+    } catch (error) {
+      console.error(error);
+
+      setFeedbackMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to update vote."
+      );
+    }
+  }
+
+  async function toggleRemixes(
+    trackId: number
+  ) {
     if (expandedTrackId === trackId) {
       setExpandedTrackId(null);
       return;
     }
 
     setExpandedTrackId(trackId);
+
     await loadRemixes(trackId);
+  }
+
+  async function toggleFeedback(
+    trackId: number
+  ) {
+    if (feedbackTrackId === trackId) {
+      setFeedbackTrackId(null);
+      return;
+    }
+
+    setFeedbackTrackId(trackId);
+
+    await loadComments(trackId);
   }
 
   return (
@@ -458,17 +848,20 @@ function App() {
         </h1>
 
         <p>
-          Share original tracks, discover new
-          music, and submit attributed remixes.
+          Share tracks, submit remixes, build
+          an EPK, give feedback, and vote.
         </p>
       </header>
 
+      {/* SWF1: Upload original track */}
+
       <section className="panel">
+        <p className="eyebrow">SWF1</p>
         <h2>Upload an original track</h2>
 
         <form
           className="track-form"
-          onSubmit={handleSubmit}
+          onSubmit={handleTrackSubmit}
           encType="multipart/form-data"
         >
           <label>
@@ -478,7 +871,9 @@ function App() {
               type="text"
               value={title}
               onChange={(event) =>
-                setTitle(event.target.value)
+                setTitle(
+                  event.target.value
+                )
               }
               placeholder="Midnight Flow"
               required
@@ -492,7 +887,9 @@ function App() {
               type="text"
               value={artistName}
               onChange={(event) =>
-                setArtistName(event.target.value)
+                setArtistName(
+                  event.target.value
+                )
               }
               placeholder="Leep Artist"
               required
@@ -505,7 +902,9 @@ function App() {
             <select
               value={genre}
               onChange={(event) =>
-                setGenre(event.target.value)
+                setGenre(
+                  event.target.value
+                )
               }
               required
             >
@@ -590,18 +989,17 @@ function App() {
               className="hidden-file-input"
               type="file"
               accept=".mp3,.wav,audio/mpeg,audio/wav"
-              onChange={(event) => {
-                const selectedFile =
+              onChange={(event) =>
+                chooseOriginalFile(
                   event.target.files?.[0] ??
-                  null;
-
-                selectAudioFile(selectedFile);
-              }}
+                    null
+                )
+              }
             />
 
             <span className="file-help">
-              MP3 or WAV only. Maximum file size:
-              25 MB.
+              MP3 or WAV only. Maximum file
+              size: 25 MB.
             </span>
           </div>
 
@@ -621,6 +1019,8 @@ function App() {
           </p>
         )}
       </section>
+
+      {/* SWF3: Remix submission */}
 
       <section className="panel">
         <p className="eyebrow">SWF3</p>
@@ -698,13 +1098,15 @@ function App() {
               ref={remixFileInputRef}
               type="file"
               accept=".mp3,.wav,audio/mpeg,audio/wav"
-              onChange={handleRemixFileChange}
+              onChange={
+                handleRemixFileChange
+              }
               required
             />
 
             <span className="file-help">
-              MP3 or WAV only. Maximum file size:
-              25 MB.
+              MP3 or WAV only. Maximum file
+              size: 25 MB.
             </span>
 
             {remixFile && (
@@ -731,22 +1133,251 @@ function App() {
         )}
       </section>
 
+      {/* SWF4: Artist EPK */}
+
       <section className="panel">
-        <div className="section-heading">
+        <p className="eyebrow">SWF4</p>
+        <h2>Create an Artist EPK</h2>
+
+        <form
+          className="track-form"
+          onSubmit={handleProfileSubmit}
+        >
+          <label>
+            Artist name
+
+            <input
+              type="text"
+              value={profileArtistName}
+              onChange={(event) =>
+                setProfileArtistName(
+                  event.target.value
+                )
+              }
+              placeholder="Leep Artist"
+              required
+            />
+          </label>
+
+          <label>
+            Social link
+
+            <input
+              type="url"
+              value={profileSocialLink}
+              onChange={(event) =>
+                setProfileSocialLink(
+                  event.target.value
+                )
+              }
+              placeholder="https://instagram.com/artist"
+            />
+          </label>
+
+          <label className="profile-bio-field">
+            Artist bio
+
+            <textarea
+              value={profileBio}
+              onChange={(event) =>
+                setProfileBio(
+                  event.target.value
+                )
+              }
+              placeholder="Describe the artist, musical style, influences, and current projects."
+              rows={5}
+              maxLength={1000}
+              required
+            />
+
+            <span className="file-help">
+              {profileBio.length}/1000
+              characters
+            </span>
+          </label>
+
+          <label>
+            Featured track
+
+            <select
+              value={
+                profileFeaturedTrackId
+              }
+              onChange={(event) =>
+                setProfileFeaturedTrackId(
+                  event.target.value
+                )
+              }
+            >
+              <option value="">
+                No featured track
+              </option>
+
+              {tracks.map((track) => (
+                <option
+                  key={track.id}
+                  value={track.id}
+                >
+                  {track.title} by{" "}
+                  {track.artist_name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <button
+            type="submit"
+            disabled={isSavingProfile}
+          >
+            {isSavingProfile
+              ? "Saving profile..."
+              : "Create EPK profile"}
+          </button>
+        </form>
+
+        {profileMessage && (
+          <p className="message">
+            {profileMessage}
+          </p>
+        )}
+
+        <div className="section-heading profile-heading">
           <div>
             <p className="eyebrow">
-              DISCOVER
+              ARTIST DIRECTORY
             </p>
 
-            <h2>Community tracks</h2>
+            <h2>Artist profiles</h2>
           </div>
 
           <button
             type="button"
             className="secondary"
-            onClick={() => void loadTracks()}
+            onClick={() =>
+              void loadProfiles()
+            }
           >
-            Refresh
+            Refresh profiles
+          </button>
+        </div>
+
+        {profiles.length === 0 ? (
+          <p>
+            No artist profiles created yet.
+          </p>
+        ) : (
+          <div className="profile-grid">
+            {profiles.map((profile) => {
+              const featuredAudio =
+                profile.featured_track_audio_url
+                  ? `${API_URL}${profile.featured_track_audio_url}`
+                  : null;
+
+              return (
+                <article
+                  className="profile-card"
+                  key={profile.id}
+                >
+                  <div className="profile-avatar">
+                    {profile.artist_name
+                      .charAt(0)
+                      .toUpperCase()}
+                  </div>
+
+                  <span className="epk-label">
+                    ARTIST EPK
+                  </span>
+
+                  <h3>
+                    {profile.artist_name}
+                  </h3>
+
+                  <p className="profile-bio">
+                    {profile.bio}
+                  </p>
+
+                  {profile.social_link && (
+                    <a
+                      className="social-link"
+                      href={
+                        profile.social_link
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Open social profile
+                    </a>
+                  )}
+
+                  {profile.featured_track_title ? (
+                    <div className="featured-track">
+                      <span className="featured-label">
+                        FEATURED TRACK
+                      </span>
+
+                      <h4>
+                        {
+                          profile.featured_track_title
+                        }
+                      </h4>
+
+                      <p>
+                        By{" "}
+                        {
+                          profile.featured_track_artist
+                        }
+                      </p>
+
+                      {featuredAudio && (
+                        <audio
+                          className="audio-player"
+                          controls
+                          preload="metadata"
+                        >
+                          <source
+                            src={
+                              featuredAudio
+                            }
+                          />
+
+                          Your browser does not
+                          support audio playback.
+                        </audio>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="no-featured-track">
+                      No featured track selected.
+                    </p>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* SWF5: Feedback and voting */}
+
+      <section className="panel">
+        <p className="eyebrow">SWF5</p>
+
+        <div className="section-heading">
+          <div>
+            <h2>
+              Community tracks, feedback,
+              and voting
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            className="secondary"
+            onClick={() =>
+              void loadTracks()
+            }
+          >
+            Refresh tracks
           </button>
         </div>
 
@@ -757,16 +1388,22 @@ function App() {
         ) : (
           <div className="track-grid">
             {tracks.map((track) => {
-              const audioSource =
-                track.audio_url
-                  ? `${API_URL}${track.audio_url}`
-                  : null;
-
               const trackRemixes =
                 remixes[track.id] ?? [];
 
+              const trackComments =
+                comments[track.id] ?? [];
+
               const remixesAreVisible =
                 expandedTrackId === track.id;
+
+              const feedbackIsVisible =
+                feedbackTrackId === track.id;
+
+              const trackAudioSource =
+                track.audio_url
+                  ? `${API_URL}${track.audio_url}`
+                  : null;
 
               return (
                 <article
@@ -784,13 +1421,17 @@ function App() {
                     {track.artist_name}
                   </p>
 
-                  {audioSource ? (
+                  {trackAudioSource ? (
                     <audio
                       className="audio-player"
                       controls
                       preload="metadata"
                     >
-                      <source src={audioSource} />
+                      <source
+                        src={
+                          trackAudioSource
+                        }
+                      />
 
                       Your browser does not
                       support audio playback.
@@ -801,80 +1442,228 @@ function App() {
                     </p>
                   )}
 
-                  <button
-                    type="button"
-                    className="secondary remix-toggle"
-                    onClick={() =>
-                      void toggleRemixes(
-                        track.id
-                      )
-                    }
-                  >
-                    {remixesAreVisible
-                      ? "Hide remixes"
-                      : "Show remixes"}
-                  </button>
+                  <div className="track-actions">
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() =>
+                        void toggleRemixes(
+                          track.id
+                        )
+                      }
+                    >
+                      {remixesAreVisible
+                        ? "Hide remixes"
+                        : "Show remixes"}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() =>
+                        void toggleFeedback(
+                          track.id
+                        )
+                      }
+                    >
+                      {feedbackIsVisible
+                        ? "Hide feedback"
+                        : "Show feedback"}
+                    </button>
+                  </div>
 
                   {remixesAreVisible && (
                     <div className="remix-list">
                       <h4>
-                        Remixes of {track.title}
+                        Remixes of{" "}
+                        {track.title}
                       </h4>
 
                       {trackRemixes.length ===
                       0 ? (
                         <p>
-                          No remixes submitted yet.
+                          No remixes submitted
+                          yet.
                         </p>
                       ) : (
                         trackRemixes.map(
-                          (remix) => (
-                            <div
-                              className="remix-card"
-                              key={remix.id}
-                            >
-                              <span className="remix-label">
-                                REMIX
-                              </span>
+                          (remix) => {
+                            const hasVoted =
+                              votedRemixes.has(
+                                remix.id
+                              );
 
-                              <h4>
-                                {
-                                  remix.remix_title
-                                }
-                              </h4>
-
-                              <p>
-                                Remixed by:{" "}
-                                {
-                                  remix.remixer_name
-                                }
-                              </p>
-
-                              <p className="attribution">
-                                Based on “
-                                {track.title}” by{" "}
-                                {
-                                  track.artist_name
-                                }
-                              </p>
-
-                              <audio
-                                className="audio-player"
-                                controls
-                                preload="metadata"
+                            return (
+                              <div
+                                className="remix-card"
+                                key={remix.id}
                               >
-                                <source
-                                  src={`${API_URL}${remix.remix_url}`}
-                                />
+                                <span className="remix-label">
+                                  REMIX
+                                </span>
 
-                                Your browser does
-                                not support audio
-                                playback.
-                              </audio>
-                            </div>
-                          )
+                                <h4>
+                                  {
+                                    remix.remix_title
+                                  }
+                                </h4>
+
+                                <p>
+                                  Remixed by:{" "}
+                                  {
+                                    remix.remixer_name
+                                  }
+                                </p>
+
+                                <p className="attribution">
+                                  Based on “
+                                  {track.title}” by{" "}
+                                  {
+                                    track.artist_name
+                                  }
+                                </p>
+
+                                <audio
+                                  className="audio-player"
+                                  controls
+                                  preload="metadata"
+                                >
+                                  <source
+                                    src={`${API_URL}${remix.remix_url}`}
+                                  />
+
+                                  Your browser does
+                                  not support audio
+                                  playback.
+                                </audio>
+
+                                <button
+                                  type="button"
+                                  className={`vote-button ${
+                                    hasVoted
+                                      ? "voted"
+                                      : ""
+                                  }`}
+                                  onClick={() =>
+                                    void toggleVote(
+                                      track.id,
+                                      remix.id
+                                    )
+                                  }
+                                >
+                                  {hasVoted
+                                    ? "Remove vote"
+                                    : "Upvote"}
+
+                                  {" · "}
+
+                                  {remix.vote_count ??
+                                    0}
+                                </button>
+                              </div>
+                            );
+                          }
                         )
                       )}
+                    </div>
+                  )}
+
+                  {feedbackIsVisible && (
+                    <div className="feedback-panel">
+                      <h4>
+                        Feedback for{" "}
+                        {track.title}
+                      </h4>
+
+                      <form
+                        className="feedback-form"
+                        onSubmit={(event) =>
+                          void submitComment(
+                            event,
+                            track.id
+                          )
+                        }
+                      >
+                        <input
+                          type="text"
+                          placeholder="Your name"
+                          value={commentAuthor}
+                          onChange={(event) =>
+                            setCommentAuthor(
+                              event.target.value
+                            )
+                          }
+                          maxLength={100}
+                          required
+                        />
+
+                        <textarea
+                          placeholder="Write constructive feedback"
+                          value={commentText}
+                          onChange={(event) =>
+                            setCommentText(
+                              event.target.value
+                            )
+                          }
+                          maxLength={500}
+                          rows={4}
+                          required
+                        />
+
+                        <small>
+                          {commentText.length}
+                          /500 characters
+                        </small>
+
+                        <button type="submit">
+                          Post feedback
+                        </button>
+                      </form>
+
+                      {feedbackMessage && (
+                        <p className="message">
+                          {feedbackMessage}
+                        </p>
+                      )}
+
+                      <div className="comment-list">
+                        {trackComments.length ===
+                        0 ? (
+                          <p>
+                            No feedback posted
+                            yet.
+                          </p>
+                        ) : (
+                          trackComments.map(
+                            (comment) => (
+                              <div
+                                className="comment-card"
+                                key={
+                                  comment.id
+                                }
+                              >
+                                <strong>
+                                  {
+                                    comment.author_name
+                                  }
+                                </strong>
+
+                                <p>
+                                  {
+                                    comment.comment_text
+                                  }
+                                </p>
+
+                                <time>
+                                  {new Date(
+                                    comment.created_at
+                                  ).toLocaleString()}
+                                </time>
+                              </div>
+                            )
+                          )
+                        )}
+                      </div>
                     </div>
                   )}
                 </article>
