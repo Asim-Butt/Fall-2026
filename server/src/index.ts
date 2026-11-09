@@ -37,7 +37,7 @@ app.get("/db-test", async (_request, response) => {
   }
 });
 
-/* Get all tracks from PostgreSQL */
+/* Get all tracks */
 app.get("/api/tracks", async (_request, response) => {
   try {
     const result = await pool.query(
@@ -50,6 +50,38 @@ app.get("/api/tracks", async (_request, response) => {
 
     response.status(500).json({
       message: "Unable to retrieve tracks",
+    });
+  }
+});
+
+/* Create a track */
+app.post("/api/tracks", async (request, response) => {
+  try {
+    const { title, artistName, genre, audioUrl } = request.body;
+
+    if (!title || !artistName || !genre) {
+      response.status(400).json({
+        message: "Title, artist name, and genre are required",
+      });
+      return;
+    }
+
+    const result = await pool.query(
+      `INSERT INTO tracks (title, artist_name, genre, audio_url)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [title, artistName, genre, audioUrl || null]
+    );
+
+    response.status(201).json({
+      message: "Track created successfully",
+      track: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Unable to create track:", error);
+
+    response.status(500).json({
+      message: "Unable to create track",
     });
   }
 });
