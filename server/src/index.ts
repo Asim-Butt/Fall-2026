@@ -37,6 +37,23 @@ app.get("/db-test", async (_request, response) => {
   }
 });
 
+/* Get all tracks from PostgreSQL */
+app.get("/api/tracks", async (_request, response) => {
+  try {
+    const result = await pool.query(
+      "SELECT * FROM tracks ORDER BY created_at DESC"
+    );
+
+    response.json(result.rows);
+  } catch (error) {
+    console.error("Unable to retrieve tracks:", error);
+
+    response.status(500).json({
+      message: "Unable to retrieve tracks",
+    });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`Leep server running at http://localhost:${PORT}`);
 });
