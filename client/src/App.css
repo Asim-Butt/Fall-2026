@@ -539,3 +539,328 @@ textarea:focus {
   color: white;
   background: #7c3aed;
 }
+
+/* ---------- Content management and stems ---------- */
+
+.track-actions {
+  flex-wrap: wrap;
+}
+
+.track-actions button {
+  flex: 1 1 120px;
+}
+
+.danger {
+  padding: 9px 16px;
+  border: 1px solid #b91c1c;
+  border-radius: 9px;
+  color: #fecaca;
+  background: transparent;
+  font-weight: 700;
+}
+
+.danger:hover {
+  color: white;
+  background: #b91c1c;
+}
+
+.edit-form,
+.stem-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  background: #0b1220;
+}
+
+.edit-form button,
+.stem-form button {
+  width: fit-content;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  color: white;
+  background: #7c3aed;
+  font-weight: 700;
+}
+
+.edit-form button:hover,
+.stem-form button:hover {
+  background: #6d28d9;
+}
+
+.edit-form button.secondary {
+  border: 1px solid #64748b;
+  background: transparent;
+}
+
+.edit-form button.secondary:hover {
+  background: #1e293b;
+}
+
+.stem-form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.stem-form h5 {
+  margin: 0;
+  color: #cbd5e1;
+}
+
+.stem-panel {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #334155;
+}
+
+.stem-panel > h4 {
+  margin: 0 0 12px;
+}
+
+.stem-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid #475569;
+  border-radius: 10px;
+  background: #0f172a;
+}
+
+.stem-type {
+  display: inline-block;
+  min-width: 90px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: #bbf7d0;
+  background: #166534;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.stem-card .audio-player {
+  flex: 1 1 200px;
+  margin-top: 0;
+}
+
+.remix-card .danger,
+.remix-card .secondary,
+.comment-card .danger,
+.comment-card .secondary,
+.profile-card .danger,
+.profile-card .secondary {
+  margin: 8px 8px 0 0;
+}
+.status-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.status-pending {
+  color: #fef3c7;
+  background: #b45309;
+}
+
+.status-approved {
+  color: #bbf7d0;
+  background: #166534;
+}
+
+.status-rejected {
+  color: #fecaca;
+  background: #991b1b;
+}
+
+.vote-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.remix-card > button:not(.vote-button):not(.secondary):not(.danger) {
+  margin: 8px 8px 0 0;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 9px;
+  color: white;
+  background: #7c3aed;
+  font-weight: 700;
+}
+/* ---------- Section 6: waveform, sections, stem controls ---------- */
+
+.waveform {
+  display: block;
+  width: 100%;
+  height: 60px;
+  margin-top: 10px;
+  border: 1px solid #293042;
+  border-radius: 8px;
+  background: #0b1220;
+}
+
+.stem-card .waveform {
+  flex: 1 1 100%;
+  margin-top: 0;
+}
+
+.section-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: #e0f2fe;
+  background: #0369a1;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.stem-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.stem-controls button {
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 9px;
+  color: white;
+  background: #7c3aed;
+  font-weight: 700;
+}
+
+.stem-controls button:hover {
+  background: #6d28d9;
+}
+
+.stem-controls button.secondary {
+  border: 1px solid #64748b;
+  background: transparent;
+}
+
+.stem-controls button.secondary:hover {
+  background: #1e293b;
+}
+
+.stem-card > button:not(.secondary):not(.danger) {
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 9px;
+  color: white;
+  background: #7c3aed;
+  font-weight: 700;
+}
+
+/* ---------- Search, genre and sort bar ---------- */
+
+.track-filter-bar {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+  margin: 18px 0 22px;
+}
+
+.search-input,
+.genre-filter,
+.sort-select {
+  width: 100%;
+}
+
+@media (max-width: 650px) {
+  .track-filter-bar {
+    grid-template-columns: 1fr;
+  }
+}
+/* ---------- Section 7: notifications ---------- */
+
+.notifications-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 0;
+}
+
+.notification-count {
+  display: inline-flex;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  background: #dc2626;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.notification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.notification-list {
+  display: grid;
+  gap: 10px;
+  max-height: 360px;
+  margin-top: 18px;
+  padding-right: 4px;
+  overflow-y: auto;
+}
+
+.notification-card {
+  padding: 14px 16px;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  background: #0b1220;
+}
+
+.notification-card.unread {
+  border-color: #7c3aed;
+  border-left-width: 4px;
+  background: rgba(76, 29, 149, 0.22);
+}
+
+.notification-card.read {
+  opacity: 0.7;
+}
+
+.notification-card p {
+  margin: 0 0 6px;
+  line-height: 1.5;
+}
+
+.notification-card time {
+  color: #64748b;
+  font-size: 0.75rem;
+}
+
+.notification-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.notification-buttons button {
+  padding: 7px 14px;
+  font-size: 0.85rem;
+}
