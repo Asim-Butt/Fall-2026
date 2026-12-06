@@ -81,8 +81,7 @@ type CurrentUser = {
   username: string;
   email: string;
 };
-
-const API_URL = "http://localhost:3000";
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 const MAXIMUM_FILE_SIZE = 25 * 1024 * 1024;
 
 const allowedFileTypes = ["audio/mpeg", "audio/wav", "audio/x-wav", "audio/wave"];
