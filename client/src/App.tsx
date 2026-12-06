@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, FormEvent } from "react";
-import { Link, Navigate, Route, Routes, useNavigate } from "react-router";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
+import { AnimatePresence, motion } from "framer-motion";
 import Navbar from "./components/Navbar";
 import "./App.css";
 
@@ -190,6 +191,7 @@ function Waveform({ src }: { src: string }) {
 
 function App() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   /* Tracks and upload */
 
@@ -259,6 +261,9 @@ function App() {
   const [searchQuery, setSearchQuery] = useState("");
   const [genreFilter, setGenreFilter] = useState("All");
   const [sortBy, setSortBy] = useState("newest");
+  const [loadedKey, setLoadedKey] = useState("");
+  const currentKey = `${searchQuery}|${genreFilter}|${sortBy}`;
+  const isLoadingTracks = loadedKey !== currentKey;
 
   /* Content management: edit state */
 
@@ -368,16 +373,21 @@ function App() {
 
   useEffect(() => {
     let cancelled = false;
+    const key = `${searchQuery}|${genreFilter}|${sortBy}`;
 
     fetch(buildTracksUrl(searchQuery, genreFilter, sortBy))
       .then(async (response) => {
         const data = await readJson(response);
-        if (!cancelled) setTracks(data as Track[]);
+        if (!cancelled) {
+          setTracks(data as Track[]);
+          setLoadedKey(key);
+        }
       })
       .catch((error: unknown) => {
         console.error(error);
         if (!cancelled) {
           setMessage("Unable to load tracks. Make sure the backend is running.");
+          setLoadedKey(key);
         }
       });
 
@@ -1312,7 +1322,15 @@ function App() {
       />
 
       <main className="app">
-        <Routes>
+        <AnimatePresence mode="wait">
+        <motion.div
+          key={location.pathname}
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.25, ease: "easeOut" }}
+        >
+        <Routes location={location}>
         <Route
           path="/"
           element={
@@ -1461,7 +1479,18 @@ function App() {
                       </select>
                     </div>
 
-                    {tracks.length === 0 ? (
+                    {isLoadingTracks ? (
+                      <div className="track-grid">
+                        {[1, 2, 3].map((n) => (
+                          <div className="track-card skeleton-card" key={n}>
+                            <div className="skeleton skeleton-pill" />
+                            <div className="skeleton skeleton-title" />
+                            <div className="skeleton skeleton-line" />
+                            <div className="skeleton skeleton-player" />
+                          </div>
+                        ))}
+                      </div>
+                    ) : tracks.length === 0 ? (
                       <p>No tracks match your search or filters.</p>
                     ) : (
                       <div className="track-grid">
@@ -2562,6 +2591,8 @@ function App() {
           <Route path="/account" element={<Navigate to="/login" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </motion.div>
+        </AnimatePresence>
       </main>
 
       <footer className="footer">

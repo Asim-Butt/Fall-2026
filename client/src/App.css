@@ -1185,3 +1185,44 @@ textarea:focus {
 .nav-login.active {
   background: rgba(139, 92, 246, 0.2);
 }
+.page { animation: pageIn 0.35s ease both; }
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+button, .track-card, .profile-card, .feature-card, .stat-card, .cta-primary, .cta-secondary {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+}
+.track-card:hover, .profile-card:hover, .feature-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 30px rgba(124, 58, 237, 0.25);
+}
+button:not(:disabled):hover { transform: translateY(-1px); }
+button:not(:disabled):active { transform: scale(0.97); }
+
+.track-grid > *, .profile-grid > * { animation: pageIn 0.4s ease both; }
+.track-grid > *:nth-child(2) { animation-delay: 0.05s; }
+.track-grid > *:nth-child(3) { animation-delay: 0.1s; }
+.track-grid > *:nth-child(4) { animation-delay: 0.15s; }
+
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(90deg, #1e1b3a 25%, #2c2756 50%, #1e1b3a 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s infinite linear;
+}
+.skeleton-pill { width: 70px; height: 20px; margin-bottom: 12px; }
+.skeleton-title { width: 60%; height: 24px; margin-bottom: 10px; }
+.skeleton-line { width: 40%; height: 14px; margin-bottom: 16px; }
+.skeleton-player { width: 100%; height: 40px; }
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+html { scroll-behavior: smooth; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
