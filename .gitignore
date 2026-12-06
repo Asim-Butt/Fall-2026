@@ -4,5 +4,6 @@ server/.env
 server/uploads/
 client/dist/
 server/dist/
+client/.env
 
 .env.test
